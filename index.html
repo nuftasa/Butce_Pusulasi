@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- Adım 1: iPhone ana ekran (PWA) etiketleri (Jakob Yasası: yerel uygulama alışkanlığı) -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1f3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BütçePusulası">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>BütçePusulası – Kişisel Finans Paneli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="locked">
+<!-- Giriş / kayıt ekranı (Supabase Auth) -->
+<div id="auth" class="auth" hidden><div class="auth-card">
+ <div class="brand-a"><span class="logo"><i class="fa-solid fa-compass"></i></span><b>BütçePusulası</b></div>
+ <p id="authNote" class="al warn" hidden>Kurulum gerekli: config.js dosyasına Supabase proje adresini ve anon anahtarını yaz, schema.sql dosyasını çalıştır.</p>
+ <form id="fLogin"><h2>Giriş yap</h2>
+  <label>E-posta<input name="email" type="email" autocomplete="email" required></label>
+  <label>Şifre<input name="password" type="password" autocomplete="current-password" required></label>
+  <label class="chk"><input name="rem" type="checkbox" checked> Beni hatırla</label>
+  <button class="btn gold">Giriş yap</button>
+  <div class="two"><button type="button" class="lnk" data-go="Reg">Hesap oluştur</button><button type="button" class="lnk" data-go="Reset">Şifremi unuttum</button></div></form>
+ <form id="fReg" hidden><h2>Hesap oluştur</h2>
+  <label>Ad soyad<input name="full_name" maxlength="60" required></label>
+  <label>E-posta<input name="email" type="email" autocomplete="email" required></label>
+  <label>Şifre (en az 8 karakter)<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+  <label>Şifre tekrar<input name="password2" type="password" minlength="8" autocomplete="new-password" required></label>
+  <button class="btn gold">Kayıt ol</button><button type="button" class="lnk" data-go="Login">Girişe dön</button></form>
+ <form id="fReset" hidden><h2>Şifre sıfırla</h2>
+  <label>E-posta<input name="email" type="email" required></label>
+  <label class="local-only" hidden>Yeni şifre (en az 8 karakter)<input name="newpw" type="password" minlength="8" autocomplete="new-password"></label>
+  <button class="btn gold">Şifreyi sıfırla / bağlantı gönder</button><button type="button" class="lnk" data-go="Login">Girişe dön</button></form>
+ <form id="fNew" hidden><h2>Yeni şifre belirle</h2>
+  <label>Yeni şifre<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+  <button class="btn gold">Şifreyi güncelle</button></form>
+ <p id="authMsg" class="amsg" role="status"></p>
+</div></div>
+
+<!-- Ortak SVG illüstrasyon (hoş geldin ekranı ve ana sayfa kahraman alanı) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gE" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#059669"/></linearGradient>
+<linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+<symbol id="ill" viewBox="0 0 240 180">
+<rect x="14" y="112" width="30" height="50" rx="7" fill="url(#gE)" opacity=".65"/><rect x="54" y="86" width="30" height="76" rx="7" fill="url(#gE)" opacity=".85"/><rect x="94" y="56" width="30" height="106" rx="7" fill="url(#gE)"/>
+<polyline points="22,96 68,70 110,46 168,18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="168" cy="18" r="8" fill="#fde68a"/>
+<ellipse cx="190" cy="152" rx="38" ry="11" fill="url(#gG)"/><ellipse cx="190" cy="140" rx="38" ry="11" fill="#fbbf24"/><ellipse cx="190" cy="128" rx="38" ry="11" fill="url(#gG)"/>
+<circle cx="196" cy="86" r="25" fill="url(#gG)"/><text x="196" y="96" text-anchor="middle" font-size="28" font-weight="800" fill="#92400e" font-family="Manrope,sans-serif">₺</text></symbol></svg>
+
+<!-- Karşılama ekranı -->
+<dialog id="welcome" class="dlg welcome">
+ <form id="welcomeForm">
+  <svg class="ill float" viewBox="0 0 240 180" aria-hidden="true"><use href="#ill"/></svg>
+  <h2 id="wTitle">Hoş geldin!</h2>
+  <p id="wMsg" class="quote"></p>
+  <label>Sana nasıl hitap edelim?<input id="wName" maxlength="24" placeholder="Adın"></label>
+  <button class="btn gold" type="submit">Panele geç <i class="fa-solid fa-arrow-right"></i></button>
+ </form>
+</dialog>
+
+<div class="app">
+ <aside class="side">
+  <div class="brand"><span class="logo"><i class="fa-solid fa-compass"></i></span><div><b>BütçePusulası</b><small>Kişisel finans paneli</small></div></div>
+  <nav id="nav" aria-label="Ana menü">
+   <button data-act="nav" data-id="dash" class="on"><i class="fa-solid fa-gauge-high"></i><span>Özet</span></button>
+   <button data-act="nav" data-id="tx"><i class="fa-solid fa-right-left"></i><span>İşlemler</span></button>
+   <button data-act="nav" data-id="cats"><i class="fa-solid fa-tags"></i><span>Kategoriler</span></button>
+   <button data-act="nav" data-id="goals"><i class="fa-solid fa-bullseye"></i><span>Hedefler</span></button>
+  <button data-act="nav" data-id="notes"><i class="fa-solid fa-note-sticky"></i><span>Notlarım</span></button>
+   <button data-act="nav" data-id="profile"><i class="fa-solid fa-user-gear"></i><span>Profil</span></button>
+   <button class="admin-only" data-act="nav" data-id="admin" hidden><i class="fa-solid fa-user-shield"></i><span>Admin</span></button>
+   <!-- Adım 4: Mobil "Menü" butonu (Hick Yasası: alt çubukta az seçenek) -->
+   <button type="button" id="moreBtn" data-act="menu" aria-expanded="false"><i class="fa-solid fa-ellipsis"></i><span>Menü</span></button>
+   <button data-act="logout"><i class="fa-solid fa-right-from-bracket"></i><span>Çıkış yap</span></button>
+  </nav>
+  <div class="side-foot">
+   <button data-act="demoLoad"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Demo veriyi yükle</span></button>
+   <button data-act="demoClear"><i class="fa-solid fa-trash-can"></i><span>Tüm verileri sil</span></button>
+  </div>
+ </aside>
+
+ <main>
+  <!-- Adım 2: Güncelleme rozeti (Von Restorff Etkisi: farklı olan fark edilir) -->
+  <button type="button" class="rozet" data-act="surum"><span class="nabiz" aria-hidden="true"></span>YENİ! 27.FinalSınavı Güncellemesi geldi</button>
+  <header class="top">
+   <div><h1 id="title"></h1><p id="sub"></p></div>
+   <div class="actions"><!-- Adım 3: Gizlilik göz butonu (Jakob Yasası, Nielsen #4 Tutarlılık) --><button type="button" id="gozBtn" class="btn ghost goz" data-act="gizle" aria-label="Tutarları gizle" aria-pressed="false"><i class="fa-solid fa-eye"></i></button><button class="btn inc" data-act="addIncome"><i class="fa-solid fa-arrow-trend-up"></i> Gelir ekle</button><button class="btn exp" data-act="addExpense"><i class="fa-solid fa-arrow-trend-down"></i> Gider ekle</button></div>
+  </header>
+
+  <!-- ÖZET -->
+  <section id="dash" class="view on">
+   <div id="annBox" class="alerts"></div>
+   <div class="hero"><div><p id="hello" class="hi"></p><p id="quote" class="quote"></p><button class="btn glass" data-act="newMsg"><i class="fa-solid fa-rotate"></i> Yeni mesaj</button></div><svg class="ill" viewBox="0 0 240 180" aria-hidden="true"><use href="#ill"/></svg></div>
+   <div class="stats">
+    <article class="stat c-navy"><i class="fa-solid fa-wallet"></i><div><span>Toplam bakiye</span><b id="sBal"></b></div></article>
+    <article class="stat c-inc"><i class="fa-solid fa-arrow-trend-up"></i><div><span>Aylık gelir</span><b id="sInc"></b></div></article>
+    <article class="stat c-exp"><i class="fa-solid fa-arrow-trend-down"></i><div><span>Aylık gider</span><b id="sExp"></b></div></article>
+    <article class="stat c-net"><i class="fa-solid fa-scale-balanced"></i><div><span>Aylık net kazanç</span><b id="sNet"></b></div></article>
+    <article class="stat c-gold"><i class="fa-solid fa-piggy-bank"></i><div><span>Toplam birikim</span><b id="sSav"></b></div></article>
+    <article class="stat c-bud"><i class="fa-solid fa-gauge"></i><div><span>Bütçe kullanımı</span><b id="sPct"></b><div class="bar"><i id="sBar"></i></div></div></article>
+   </div>
+   <div class="grid3">
+    <article class="card"><h3><i class="fa-solid fa-sun"></i> Günlük harcama özeti</h3><dl id="daily" class="kv"></dl></article>
+    <article class="card"><h3><i class="fa-solid fa-chart-simple"></i> Aylık finansal durum</h3><div id="status"></div></article>
+    <article class="card"><h3><i class="fa-solid fa-bell"></i> Bütçe uyarıları</h3><ul id="alerts" class="alerts"></ul></article>
+   </div>
+   <div class="charts">
+    <article class="card"><h3>Gelir – gider (son 6 ay)</h3><div class="ch"><canvas id="chIE"></canvas></div></article>
+    <article class="card"><h3>Günlük harcama (bu ay)</h3><div class="ch"><canvas id="chDay"></canvas></div></article>
+    <article class="card"><h3>Kategori dağılımı (bu ay)</h3><div class="ch"><canvas id="chCat"></canvas></div></article>
+    <article class="card"><h3>Aylık tasarruf</h3><div class="ch"><canvas id="chSav"></canvas></div></article>
+    <article class="card"><h3>Bakiye değişimi (6 ay)</h3><div class="ch"><canvas id="chBal"></canvas></div></article>
+   </div>
+   <article class="card"><h3><i class="fa-solid fa-clock-rotate-left"></i> Son işlemler</h3><ul id="recent" class="recent"></ul></article>
+  </section>
+
+  <!-- İŞLEMLER -->
+  <section id="tx" class="view">
+   <div class="card filters">
+    <input id="fQ" type="search" placeholder="Ara (açıklama, kategori)" aria-label="Ara">
+    <select id="fType" aria-label="Tür"><option value="">Tüm türler</option><option value="gelir">Gelir</option><option value="gider">Gider</option></select>
+    <select id="fCat" aria-label="Kategori"></select>
+    <label>Başlangıç<input id="fFrom" type="date"></label><label>Bitiş<input id="fTo" type="date"></label>
+    <select id="fSort" aria-label="Sırala"><option value="date-desc">Tarih: yeni → eski</option><option value="date-asc">Tarih: eski → yeni</option><option value="amt-desc">Tutar: yüksek → düşük</option><option value="amt-asc">Tutar: düşük → yüksek</option></select>
+    <button class="btn ghost" data-act="resetF"><i class="fa-solid fa-filter-circle-xmark"></i> Temizle</button>
+   </div>
+   <article class="card"><p id="txCount" class="mut"></p>
+    <div class="tw"><table><thead><tr><th>Tarih</th><th>Tür</th><th>Kategori</th><th>Açıklama</th><th class="r">Tutar</th><th></th></tr></thead><tbody id="txBody"></tbody></table></div>
+   </article>
+  </section>
+
+  <!-- KATEGORİLER VE BÜTÇE -->
+  <section id="cats" class="view">
+   <article class="card budget">
+    <div><h3><i class="fa-solid fa-sliders"></i> Aylık toplam bütçe</h3><div class="inline"><input id="budInput" type="number" min="0" step="100" aria-label="Aylık bütçe (₺)"><button class="btn gold" data-act="saveBud">Kaydet</button></div></div>
+    <div class="grow"><p id="budTxt"></p><div class="bar big"><i id="budBar"></i></div></div>
+   </article>
+   <div class="sec"><h2>Gider kategorileri</h2><button class="btn ghost" data-act="newCat" data-id="gider"><i class="fa-solid fa-plus"></i> Kategori ekle</button></div>
+   <div id="catGrid" class="catgrid"></div>
+   <div class="sec"><h2>Gelir kategorileri</h2><button class="btn ghost" data-act="newCat" data-id="gelir"><i class="fa-solid fa-plus"></i> Kategori ekle</button></div>
+   <div id="incGrid" class="chips"></div>
+  </section>
+
+  <!-- HEDEFLER -->
+  <section id="goals" class="view">
+   <div class="sec"><h2>Birikim hedeflerim</h2><button class="btn gold" data-act="newGoal"><i class="fa-solid fa-plus"></i> Yeni hedef</button></div>
+   <div id="goalGrid" class="goalgrid"></div>
+  </section>
+   <!-- NOTLARIM -->
+  <section id="notes" class="view">
+   <div class="card filters"><input id="nQ" type="search" placeholder="Notlarda ara" aria-label="Notlarda ara"><select id="nCat" aria-label="Kategori"></select><button class="btn gold" data-act="newNote"><i class="fa-solid fa-plus"></i> Yeni not</button></div>
+   <div id="noteGrid" class="catgrid"></div>
+  </section>
+  <!-- PROFİL VE AYARLAR -->
+  <section id="profile" class="view"><div class="grid2">
+   <article class="card"><h3><i class="fa-solid fa-user"></i> Profil bilgileri</h3><form id="pForm" class="stack"><label>Ad soyad<input name="full_name" maxlength="60" required></label><label>E-posta<input name="email" disabled></label><button class="btn gold">Kaydet</button></form></article>
+   <article class="card"><h3><i class="fa-solid fa-key"></i> Şifre değiştir</h3><form id="pwForm" class="stack"><label>Yeni şifre<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><label>Yeni şifre (tekrar)<input name="password2" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn gold">Şifreyi değiştir</button></form></article>
+  </div></section>
+  <!-- ADMİN PANELİ -->
+  <section id="admin" class="view">
+   <div id="adStats" class="stats"></div>
+   <article class="card"><h3><i class="fa-solid fa-users"></i> Kullanıcılar</h3><input id="adQ" type="search" placeholder="Ad veya e-posta ara" aria-label="Kullanıcı ara" style="margin-bottom:12px">
+    <div class="tw"><table><thead><tr><th>Kullanıcı</th><th>Rol</th><th>Durum</th><th>Kayıt</th><th>Son giriş</th><th class="r">İşlem / hedef</th><th></th></tr></thead><tbody id="adBody"></tbody></table></div></article>
+   <article class="card"><h3><i class="fa-solid fa-bullhorn"></i> Sistem duyuruları</h3>
+    <form id="annForm" class="stack"><label>Başlık<input name="title" maxlength="80" required></label><label>Mesaj<input name="body" maxlength="240"></label><button class="btn gold">Duyuru yayınla</button></form><ul id="annList" class="alerts" style="margin-top:14px"></ul></article>
+  </section>
+ </main>
+</div>
+
+<!-- Adım 5: Sürüm notları penceresi (Miller Yasası: kısa, parçalı liste) -->
+<dialog id="surumDlg" aria-labelledby="surumBaslik"><form method="dialog">
+ <h2 id="surumBaslik">Vize → Final Yenilikler</h2>
+ <ul class="surum">
+  <li><b>Gizlilik modu:</b> göz simgesiyle tüm tutarları gizle.</li>
+  <li><b>iPhone uyumu:</b> alt menü, büyük dokunma alanları, çentik boşlukları.</li>
+  <li><b>Ana ekrana ekleme:</b> site uygulama gibi açılır.</li>
+ </ul>
+ <div class="dact"><button class="btn gold">Kapat</button></div>
+</form></dialog>
+
+<!-- İşlem formu -->
+<dialog id="txDlg" class="dlg"><form id="txForm"><h2 id="txTitle"></h2><input type="hidden" name="tid">
+ <label>Tür<select name="type"><option value="gider">Gider</option><option value="gelir">Gelir</option></select></label>
+ <label>Kategori<select name="cat" required></select></label>
+ <label>Tutar (₺)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+ <label>Tarih<input name="date" type="date" required></label>
+ <label>Açıklama<input name="desc" maxlength="80" placeholder="İsteğe bağlı"></label>
+ <div class="dact"><button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn gold">Kaydet</button></div></form></dialog>
+
+<!-- Kategori formu -->
+<dialog id="catDlg" class="dlg"><form id="catForm"><h2 id="catTitle"></h2><input type="hidden" name="cid">
+ <label>Ad<input name="cname" maxlength="40" required></label>
+ <label>Tür<select name="type"><option value="gider">Gider</option><option value="gelir">Gelir</option></select></label>
+ <label>Grup<input name="group" maxlength="30"></label>
+ <label>İkon<select name="icon"></select></label>
+ <label>Renk<input name="color" type="color" value="#3b82f6"></label>
+ <label>Aylık limit (₺, gider için)<input name="limit" type="number" min="0" step="50"></label>
+ <div class="dact"><button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn gold">Kaydet</button></div></form></dialog>
+
+<!-- Hedef formu -->
+<dialog id="goalDlg" class="dlg"><form id="goalForm"><h2 id="goalTitle"></h2><input type="hidden" name="gid">
+ <label>Hedef adı<input name="gname" maxlength="40" required placeholder="Örn. Yeni telefon"></label>
+ <label>İkon<select name="icon"></select></label>
+ <label>Hedef tutarı (₺)<input name="target" type="number" min="1" step="1" required></label>
+ <label>Hedef tarihi<input name="due" type="date"></label>
+ <label>Şu ana kadar biriken (₺)<input name="saved" type="number" min="0" step="1" value="0"></label>
+ <div class="dact"><button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn gold">Kaydet</button></div></form></dialog>
+
+<!-- Hedefe para ekleme -->
+<dialog id="coDlg" class="dlg"><form id="coForm"><h2 id="coTitle"></h2><input type="hidden" name="gid">
+ <label>Eklenecek tutar (₺)<input name="amount" type="number" min="1" step="1" required></label>
+ <div class="dact"><button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn gold">Ekle</button></div></form></dialog>
+
+<!-- Not formu -->
+<dialog id="noteDlg" class="dlg"><form id="noteForm"><h2 id="noteTitle"></h2><input type="hidden" name="nid">
+ <label>Başlık<input name="ntitle" maxlength="80" required></label>
+ <label>Açıklama<textarea name="nbody" rows="5" maxlength="1000"></textarea></label>
+ <label>Kategori<select name="ncat"></select></label>
+ <div class="dact"><button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn gold">Kaydet</button></div></form></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="script.js"></script>
+<!-- Adım 6: Final yenilikleri (script.js'ten sonra yüklenir) -->
+<script src="yenilikler.js"></script>
+<script src="auth.js"></script>
+</body>
+</html>
